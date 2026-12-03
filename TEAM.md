@@ -35,22 +35,24 @@ Mỗi thành viên tự viết một mục bên dưới (chép mẫu, đổi ti�
 
 ### Phần việc phụ trách
 
-Phần 1 — Environment, Reference Solver, Verifier và Red-team: `src/schema.py`, `src/env.py`, `src/reference_solver.py`, `src/verifier.py`, `tests/test_redteam.py`.
+Phần 1 — Environment, Reference Solver, Verifier, Red-team, Unit tests, công cụ Spot-check và phần báo cáo Environment/Verifier/Red-team trong `README.md`: `src/schema.py`, `src/env.py`, `src/reference_solver.py`, `src/verifier.py`, `src/spot_check.py`, `tests/test_redteam.py`, `tests/test_env_and_verifier.py`, `README.md`.
 
 ### Đóng góp cụ thể
 
 - Thiết kế và cài đặt environment **ShiftGrid** (`reset(seed)`, `actions`, `step(action)`, `replay_schedule`) cho bài toán xếp lịch ca làm việc với 7 ràng buộc cứng (đủ nhân sự, đủ lead, không xếp ngày nghỉ, không làm 2 ca liên tiếp kể cả qua đêm, giới hạn `max_shifts`, không xếp cặp xung đột, đúng tập ca yêu cầu).
-- Viết `reference_solver.py` (backtracking) kiểm chứng 50/50 seed giải được ở cả 3 mức `easy`, `medium`, `hard`.
+- Viết `reference_solver.py` (backtracking): phát hiện lỗi thiết kế ban đầu ở mức `medium` (`seed=27` vô nghiệm khi chỉ có 3 lead cho 10 ca), hiệu chỉnh lại số lead/nhân viên và kiểm chứng **50/50 seed** giải được & pass `verify_v2` ở cả 3 mức `easy`, `medium`, `hard`.
 - Xây dựng verifier v1 (baseline) và thử lừa bằng 8 ca biên/exploit trong `tests/test_redteam.py`: phát hiện 6/8 ca lọt qua v1 (lịch rỗng `{}`, bỏ sót ca cuối, lặp nhân viên `["E1","E1"]`, nhân viên ảo `"E99"`, in nhiều khối JSON, vi phạm nghỉ qua đêm `D_evening -> D+1_morning`), sau đó vá triệt để trong `verify_v2` (0/8 ca lọt).
+- Bổ sung 11 unit test chi tiết (`tests/test_env_and_verifier.py`), công cụ xuất phiếu chấm tay ngẫu nhiên (`src/spot_check.py`), và viết sẵn các mục Ý tưởng, Environment, Red-team, Lệnh kiểm chứng, Giới hạn trong `README.md`.
 - Ghi nhận sử dụng AI coding assistant (Antigravity) hỗ trợ thiết kế khung code và kiểm thử.
 
 ### Bằng chứng
 
-- File: `src/schema.py`, `src/env.py`, `src/reference_solver.py`, `src/verifier.py`, `tests/test_redteam.py`.
+- File: `src/schema.py`, `src/env.py`, `src/reference_solver.py`, `src/verifier.py`, `src/spot_check.py`, `tests/test_redteam.py`, `tests/test_env_and_verifier.py`, `README.md`.
 - Lệnh kiểm chứng:
   - `python -m src.reference_solver --difficulty medium --num-seeds 50`
   - `python -m tests.test_redteam`
-- Mã commit: `b56e725`
+  - `python -m unittest tests/test_env_and_verifier.py -v`
+- Mã commit: `b56e725`, `d9a60eb` (và commit hoàn thiện Phần 1)
 
 ## HoangThePhong-2A202603832
 
