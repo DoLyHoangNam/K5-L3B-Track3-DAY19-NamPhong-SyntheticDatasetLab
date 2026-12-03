@@ -6,9 +6,9 @@ Hai phần: **environment** (task + verifier) và **dataset** (sinh → chấm �
 
 ## Thông tin nhóm
 
-- Tên nhóm (`TenNhom`, không dấu, không khoảng trắng): `PhongBeo`
+- Tên nhóm (`TenNhom`, không dấu, không khoảng trắng): `NamPhong`
 - Lớp: `L3B`
-- Nơi nộp (repo, notebook hoặc thư mục; hình thức tự do, miễn người khác mở ra và hiểu được): `https://github.com/DoLyHoangNam/K5-L3B-Track3-DAY19-PhongBeo-SyntheticDatasetLab`
+- Nơi nộp (repo, notebook hoặc thư mục; hình thức tự do, miễn người khác mở ra và hiểu được): `https://github.com/DoLyHoangNam/K5-L3B-Track3-DAY19-NamPhong-SyntheticDatasetLab`
 - Task nhóm chọn: **ShiftGrid** — Environment xếp lịch ca làm việc có ràng buộc cứng (`reset`/`actions`/`step`/`verify` + Gemini API sinh & lọc synthetic dataset).
 
 ## Thành viên
@@ -50,7 +50,7 @@ Phần 1 — Environment, Reference Solver, Verifier và Red-team: `src/schema.p
 - Lệnh kiểm chứng:
   - `python -m src.reference_solver --difficulty medium --num-seeds 50`
   - `python -m tests.test_redteam`
-- Mã commit: `[điền sau khi commit]`
+- Mã commit: `b56e725`
 
 ## HoangThePhong-2A202603832
 
@@ -70,4 +70,4 @@ Phần 2 — Sinh dữ liệu bằng Gemini API, chấm lại, lọc/dedupe, xu�
 - File: `src/generate.py`, `src/evaluate_filter.py`, `data/raw_runs.jsonl`, `data/dataset_kept.jsonl`, `data/dataset_rejected.jsonl`, `data/summary.json`.
 - Lệnh tính lại toàn bộ số liệu:
   - `python -m src.evaluate_filter --input data/raw_runs.jsonl`
-- Mã commit: `[điền sau khi commit]`
+- Mã commit: `[điền sau khi commit kết quả sinh dataset]`
