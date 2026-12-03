@@ -52,7 +52,7 @@ Phần 1 — Environment, Reference Solver, Verifier, Red-team, Unit tests, côn
   - `python -m src.reference_solver --difficulty medium --num-seeds 50`
   - `python -m tests.test_redteam`
   - `python -m unittest tests/test_env_and_verifier.py -v`
-- Mã commit: `b56e725`, `d9a60eb` (và commit hoàn thiện Phần 1)
+- Mã commit: `b56e725`, `d9a60eb`, `de99197`
 
 ## HoangThePhong-2A202603832
 
@@ -78,4 +78,4 @@ Phần 2 — Sinh dữ liệu bằng Gemini API, hiệu chỉnh pilot, chấm l�
 - Lệnh tính lại toàn bộ số liệu và xuất phiếu kiểm tra chéo:
   - `python3 -m src.evaluate_filter --input data/raw_runs.jsonl`
   - `python3 -m src.spot_check --n 20`
-- Mã commit: (xem commit Phần 2 trên nhánh `main` sau khi push kết quả sinh dataset)
+- Mã commit: `7a325e6`
