@@ -1,7 +1,7 @@
 # LAB 19 · ShiftGrid — Synthetic Dataset từ Environment Xếp Lịch Ca Làm Việc
 
 - **Nhóm:** `NamPhong` · **Lớp:** `L3B` · **Thành viên:** Đỗ Lý Hoàng Nam (`2A202603777`), Hoàng Thế Phong (`2A202603832`) — chi tiết phân công tại [TEAM.md](TEAM.md).
-- **Trạng thái hiện tại:** Phần 1 (Environment, Reference Solver, Verifier v1/v2, Red-team & Unit tests) đã hoàn tất và kiểm chứng; Phần 2 (sinh dataset bằng Gemini API và chấm lọc) đang chờ Phong hoàn tất chạy thật và cập nhật số liệu từ `data/summary.json`.
+- **Trạng thái hiện tại:** Đã hoàn tất cả Phần 1 (Environment, Reference Solver, Verifier v1/v2, Red-team & Unit tests) và Phần 2 (hiệu chỉnh pilot, sinh chính thức 200 lượt bằng Gemini API, chấm lọc dedupe, xuất DPO & spot-check 20/20 mẫu).
 
 ---
 
@@ -49,49 +49,58 @@ Trước khi dùng verifier để lọc dataset, nhóm đóng vai một model "l
 
 ## 3. Dataset & Số liệu (Phần 2 — Gemini API)
 
-> **Tình trạng:** Chưa có file `data/raw_runs.jsonl` từ Gemini API (Phong — TV2 đang chạy sinh dữ liệu). Khi hoàn tất, chạy `python -m src.evaluate_filter --input data/raw_runs.jsonl` và điền đúng số liệu từ `data/summary.json` vào bảng dưới đây (không ước lượng hoặc bịa số).
+**Quá trình chọn model & hiệu chỉnh độ khó (Pilot):**
+- Ban đầu nhóm dự kiến dùng `gemma-3-12b-it` và `gemini-2.5-flash-lite`, nhưng cả hai đều trả `HTTP 404` trên Google AI Studio `v1beta` (đã ngừng mở cho key mới, API khuyến nghị `gemini-3.5-flash-lite`). Thử `gemma-4-26b-a4b-it` bị 6/6 lượt chạm `MAX_TOKENS` (2048 token, ~45s/lượt) nên loại.
+- **Pilot 1 (`data/pilot_medium_runs.jsonl`):** `gemini-3.5-flash-lite`, `medium`, 10 tasks × 4 lượt = 40 runs, `max_tokens=4096` → `v2 PASS = 6/40 (15.0%)`, `6/10 ALL_FAIL`, `23/40` bị cắt `MAX_TOKENS` do CoT dài trên 10 ca.
+- **Pilot 2 (`data/pilot_easy_runs.jsonl`):** giảm xuống `easy` (3 ngày / 6 ca), 10 tasks × 4 lượt = 40 runs, `max_tokens=4096` → `v1 PASS = 31/40 (77.5%)`, **`v2 PASS = 30/40 (75.0%)`** (vào đúng ngưỡng vàng 20%–75%, `6/10` task MIXED, bắt được 1 false positive `v1 -> v2`) → giữ cấu hình này để chạy chính thức.
+
+**Số liệu chạy chính thức (từ [data/summary.json](data/summary.json), chạy lại bằng `python -m src.evaluate_filter --input data/raw_runs.jsonl`):**
 
 | Hạng mục | Giá trị thực đo |
 |---|---|
-| Model & ngày chạy | `[chờ chạy Gemini API]` |
-| Cấu hình (`difficulty`, `temperature`, `seeds`, `k`) | `[chờ chạy]` |
-| Tổng lượt sinh (`N × k`) | `[chờ chạy]` |
-| PASS trên `v1` / PASS trên `v2` (chặn thêm bởi `v2`) | `[chờ chạy]` |
-| Giữ lại sau dedupe (`data/dataset_kept.jsonl`) | `[chờ chạy]` |
-| Bị loại kèm lý do (`data/dataset_rejected.jsonl`) | `[chờ chạy]` |
-| Phân nhóm task (`≥1 PASS` / `MIXED` / `ALL_PASS` / `ALL_FAIL`) | `[chờ chạy]` |
-| Kiểm tra chéo thủ công (`src/spot_check.py`) | `[chờ chạy]` |
+| Model & ngày chạy | `gemini-3.5-flash-lite` (Google AI Studio REST API) · `2026-12-03` |
+| Cấu hình (`difficulty`, `temperature`, `max_tokens`, `seeds`, `k`) | `easy` · `temperature=0.8` · `max_tokens=4096` · `seeds 0..39` · `k=5` |
+| Tổng lượt sinh (`N × k`, lưu tại [data/raw_runs.jsonl](data/raw_runs.jsonl)) | **`200` runs** (`40` tasks × `5` lượt) |
+| PASS trên `v1` / PASS trên `v2` (chặn thêm bởi `v2`) | `v1`: `159/200` (`79.5%`) · `v2`: **`153/200` (`76.5%`)** · **Chặn `6` false positive thật từ LLM** |
+| Giữ lại sau dedupe ([data/dataset_kept.jsonl](data/dataset_kept.jsonl)) | **`125` mẫu** (loại `28` bản PASS trùng lịch chuẩn hoá) |
+| Bị loại kèm lý do ([data/dataset_rejected.jsonl](data/dataset_rejected.jsonl)) | **`47` mẫu**: `UNAVAILABLE_VIOLATION` (`19`), `MISSING_FORMAT_MARKERS` (`19`, 19/19 đều do `MAX_TOKENS`), `CONSECUTIVE_SHIFT` (`4`), `CONFLICT_PAIR` (`4`), `MULTIPLE_JSON_BLOCKS` (`1`) |
+| Phân nhóm task (`≥1 PASS` / `MIXED` / `ALL_PASS` / `ALL_FAIL`) | `40` / **`28`** / `12` / `0` → xuất **`28` cặp DPO** ([data/dpo_pairs.jsonl](data/dpo_pairs.jsonl)) |
+| Kiểm tra chéo thủ công ([data/spot_check_sheet.md](data/spot_check_sheet.md)) | **`20/20` (100%)** khớp `verify_v2` (10 PASS + 10 FAIL, `src/spot_check.py --n 20 --seed 19`) |
+
+**6 ca lỗi thật của LLM lọt `v1` nhưng bị `v2` chặn:** 4 ca vi phạm nghỉ qua đêm `CONSECUTIVE_SHIFT` (`seed=0 att=2`, `seed=1 att=0`, `seed=8 att=0`, `seed=37 att=0`), 1 ca in nhiều khối JSON `MULTIPLE_JSON_BLOCKS` (`seed=27 att=2`), và 1 ca cắt `MAX_TOKENS` thiếu marker `MISSING_FORMAT_MARKERS` (`seed=31 att=2`, nơi regex fallback của `v1` lấy nhầm khối JSON nháp trong phần suy luận).
 
 ---
 
 ## 4. Lệnh chạy lại & Kiểm chứng (thuần Python 3.11+, không cần `pip install`)
 
-```powershell
+```bash
 # 1. Kiểm chứng 50/50 seed giải được và pass verify_v2
-python -m src.reference_solver --difficulty medium --num-seeds 50
+python3 -m src.reference_solver --difficulty easy --num-seeds 50
+python3 -m src.reference_solver --difficulty medium --num-seeds 50
 
 # 2. Chạy bảng red-team v1 vs v2 và bộ unit test
-python -m tests.test_redteam
-python -m unittest tests/test_env_and_verifier.py -v
+python3 -m tests.test_redteam
+python3 -m unittest tests/test_env_and_verifier.py -v
 
-# 3. Sinh dữ liệu bằng Gemini API (tạo .env từ .env.example trước)
-python -m src.generate --model gemma-3-12b-it --difficulty medium --num-tasks 40 --k 5 --output data/raw_runs.jsonl
+# 3. Sinh dữ liệu bằng Gemini API (tạo .env từ .env.example trước; trên macOS có thể cần SSL_CERT_FILE=/etc/ssl/cert.pem)
+python3 -m src.generate --model gemini-3.5-flash-lite --difficulty easy --num-tasks 40 --k 5 --max-tokens 4096 --delay 1.2 --output data/raw_runs.jsonl
 
 # 4. Chấm lại toàn bộ pool, dedupe, xuất kept/rejected/dpo & in lại đúng mọi số liệu
-python -m src.evaluate_filter --input data/raw_runs.jsonl
+python3 -m src.evaluate_filter --input data/raw_runs.jsonl
 
-# 5. Xuất phiếu chấm tay kiểm tra chéo 20 mẫu ngẫu nhiên
-python -m src.spot_check --n 20
+# 5. Xuất phiếu chấm tay kiểm tra chéo 20 mẫu ngẫu nhiên (seed=19)
+python3 -m src.spot_check --n 20
 ```
 
 ---
 
 ## 5. Giới hạn còn thiếu & Ghi nhận công cụ
 
-- **Chỉ kiểm ràng buộc cứng (outcome check):** `verify_v2` kiểm tra 100% tính hợp lệ của lịch cuối, **chưa** kiểm chứng lập luận trung gian (CoT — model có thể đoán trúng hoặc lý giải sai nhưng lịch vẫn hợp lệ) và **chưa** tối ưu tiêu chí mềm (công bằng số ca giữa nhân viên, ưu tiên nguyện vọng).
-- **Ép định dạng marker chặt:** `verify_v2` loại các mẫu không dùng đúng `<<<SCHEDULE_JSON>>>...<<<END_SCHEDULE_JSON>>>` (đánh đổi một số mẫu giải đúng nhưng viết tự do để chặn hoàn toàn lối tắt in nhiều khối JSON).
-- **Tính bất định khi gọi API:** Model API có thể đổi hành vi theo thời gian; nhóm lưu nguyên văn `raw_runs.jsonl` để người chấm luôn chạy lại `evaluate_filter.py` ra đúng cùng một bộ số liệu.
-- **AI coding assistant:** Nhóm có sử dụng Antigravity hỗ trợ dựng khung code, bộ test red-team và rà soát tài liệu; nhóm đã tự chạy kiểm chứng từng điều kiện verifier và hiểu rõ toàn bộ logic chấm.
+- **Chỉ kiểm ràng buộc cứng (outcome check):** `verify_v2` kiểm tra 100% tính hợp lệ của lịch cuối, **chưa** kiểm chứng lập luận trung gian (CoT — model có thể tự sửa sai lòng vòng hoặc giải thích thiếu chặt nhưng lịch cuối vẫn hợp lệ) và **chưa** tối ưu tiêu chí mềm (công bằng số ca giữa nhân viên, ưu tiên nguyện vọng).
+- **Phạm vi độ khó & giới hạn token:** Bộ 200 runs chính thức tập trung ở mức `easy` (3 ngày / 6 ca) để giữ pass rate trong vùng có tín hiệu (`28/40` task MIXED) và kịp thời gian buổi học; mức `medium` mới chạy pilot (`40` runs, pass rate `15.0%` do 23/40 chạm `max_tokens=4096`). Ngay trong bản chính thức `easy`, vẫn còn `19/47` mẫu FAIL do chạm `MAX_TOKENS` 4096 trước khi in marker kết thúc.
+- **Độ đa dạng nguồn sinh:** Toàn bộ 200 runs được sinh từ một model duy nhất (`gemini-3.5-flash-lite`, `temperature=0.8`), nên chưa có sự đa dạng giữa nhiều họ model khác nhau.
+- **Ép định dạng marker chặt & tính bất định của API:** `verify_v2` yêu cầu đúng 1 cặp marker `<<<SCHEDULE_JSON>>>...<<<END_SCHEDULE_JSON>>>` để chặn lối tắt in nhiều khối JSON. Nhóm lưu nguyên văn `data/raw_runs.jsonl` (và 2 file pilot) để người chấm luôn tái lập được chính xác toàn bộ số liệu bằng `evaluate_filter.py`.
+- **AI coding assistant:** Nhóm có sử dụng Antigravity hỗ trợ dựng khung code, bộ test red-team, chạy kiểm chứng và tổng hợp tài liệu; nhóm đã tự đối chiếu điều kiện verifier và hiểu rõ toàn bộ logic chấm.
 
 ---
 

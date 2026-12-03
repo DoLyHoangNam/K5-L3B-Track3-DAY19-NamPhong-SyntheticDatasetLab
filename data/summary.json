@@ -1,0 +1,38 @@
+{
+  "input_file": "data/raw_runs.jsonl",
+  "models": {
+    "gemini-3.5-flash-lite": 200
+  },
+  "difficulties": {
+    "easy": 200
+  },
+  "temperatures": {
+    "0.8": 200
+  },
+  "num_tasks": 40,
+  "seed_range": [
+    0,
+    39
+  ],
+  "total_runs": 200,
+  "v1_pass_count": 159,
+  "v1_pass_rate": 0.795,
+  "v2_pass_count": 153,
+  "v2_pass_rate": 0.765,
+  "v1_false_positives_caught_by_v2": 6,
+  "kept_after_dedupe": 125,
+  "duplicate_pass_dropped": 28,
+  "rejected_count": 47,
+  "tasks_with_at_least_1_pass": 40,
+  "tasks_mixed_pass_and_fail": 28,
+  "tasks_all_pass": 12,
+  "tasks_all_fail": 0,
+  "dpo_pairs_exported": 28,
+  "fail_reason_breakdown": {
+    "UNAVAILABLE_VIOLATION": 19,
+    "MISSING_FORMAT_MARKERS": 19,
+    "CONSECUTIVE_SHIFT": 4,
+    "CONFLICT_PAIR": 4,
+    "MULTIPLE_JSON_BLOCKS": 1
+  }
+}

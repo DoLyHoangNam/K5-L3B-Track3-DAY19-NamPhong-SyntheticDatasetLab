@@ -58,18 +58,24 @@ Phần 1 — Environment, Reference Solver, Verifier, Red-team, Unit tests, côn
 
 ### Phần việc phụ trách
 
-Phần 2 — Sinh dữ liệu bằng Gemini API, chấm lại, lọc/dedupe, xuất dataset và tổng hợp số liệu: `src/generate.py`, `src/evaluate_filter.py`, thư mục `data/`.
+Phần 2 — Sinh dữ liệu bằng Gemini API, hiệu chỉnh pilot, chấm lại, lọc/dedupe, xuất dataset, kiểm tra chéo (spot-check) và hoàn thiện báo cáo số liệu trong `README.md`: `src/generate.py`, `src/evaluate_filter.py`, thư mục `data/`, `README.md`.
 
 ### Đóng góp cụ thể
 
-- Cài đặt pipeline gọi Gemini API (`src/generate.py`, pure Python stdlib, có backoff/retry và resume) và script chấm/lọc/thống kê tái lập (`src/evaluate_filter.py`).
-- Chạy pilot đo pass rate để chọn độ khó phù hợp, sau đó chạy sinh chính thức: `[điền số task N × k lượt, model Gemini, ngày chạy, số PASS v1/v2, số giữ sau dedupe, số loại và lý do loại phổ biến nhất]`.
-- Kiểm tra chéo thủ công `[điền số mẫu, vd: 25/25]` mẫu ngẫu nhiên với verifier v2 và viết phần số liệu/giới hạn trong `README.md`.
-- Ghi nhận sử dụng AI coding assistant (Antigravity) hỗ trợ thiết kế khung pipeline.
+- Vận hành pipeline gọi Google AI Studio REST API (`src/generate.py`, pure Python stdlib, xử lý chứng chỉ SSL trên macOS bằng `SSL_CERT_FILE=/etc/ssl/cert.pem`) và kiểm tra danh sách model khả dụng trên `v1beta` sau khi `gemma-3-12b-it` và `gemini-2.5-flash-lite` báo `404` và `gemma-4-26b-a4b-it` chạm `MAX_TOKENS` 6/6 lần.
+- Chạy 2 vòng pilot với `gemini-3.5-flash-lite` (`temperature=0.8`, `max_tokens=4096`) để chọn độ khó phù hợp:
+  - Pilot 1 (`data/pilot_medium_runs.jsonl`, `medium`, 10 tasks × 4 = 40 runs): `v2 PASS = 6/40 (15.0%)`, `6/10 ALL_FAIL`, `23/40` chạm `MAX_TOKENS`.
+  - Pilot 2 (`data/pilot_easy_runs.jsonl`, `easy`, 10 tasks × 4 = 40 runs): `v1 PASS = 31/40 (77.5%)`, `v2 PASS = 30/40 (75.0%)`, `6/10` task MIXED → đạt ngưỡng vàng 20%–75%.
+- Chạy sinh chính thức ngày `2026-12-03`: **40 tasks (seeds 0..39) × 5 lượt = 200 runs** (`gemini-3.5-flash-lite`, `easy`, `temperature=0.8`, `max_tokens=4096`) lưu tại `data/raw_runs.jsonl`, rồi chạy `src/evaluate_filter.py`:
+  - `v1 PASS = 159/200 (79.5%)`, `v2 PASS = 153/200 (76.5%)` — **`v2` chặn được 6 false positive thật từ output của LLM** (4 ca nghỉ qua đêm `CONSECUTIVE_SHIFT`, 1 ca `MULTIPLE_JSON_BLOCKS`, 1 ca `MISSING_FORMAT_MARKERS`).
+  - Giữ lại **125 mẫu** sau dedupe (`data/dataset_kept.jsonl`, loại 28 bản PASS trùng lịch), xuất **28 cặp DPO** (`data/dpo_pairs.jsonl`, từ 28/40 task MIXED), loại **47 mẫu** (`data/dataset_rejected.jsonl` — phổ biến nhất là `UNAVAILABLE_VIOLATION`: 19 và `MISSING_FORMAT_MARKERS` do `MAX_TOKENS`: 19, tiếp theo `CONSECUTIVE_SHIFT`: 4, `CONFLICT_PAIR`: 4, `MULTIPLE_JSON_BLOCKS`: 1).
+- Thực hiện kiểm tra chéo độc lập **20/20 mẫu** (10 PASS + 10 FAIL, `src/spot_check.py --n 20 --seed 19`, ghi nhận tại `data/spot_check_sheet.md`) khớp 100% với `verify_v2`, và cập nhật phần số liệu/giới hạn vào `README.md`.
+- Ghi nhận sử dụng AI coding assistant (Antigravity) hỗ trợ vận hành pipeline, kiểm tra chéo độc lập và tổng hợp báo cáo.
 
 ### Bằng chứng
 
-- File: `src/generate.py`, `src/evaluate_filter.py`, `data/raw_runs.jsonl`, `data/dataset_kept.jsonl`, `data/dataset_rejected.jsonl`, `data/summary.json`.
-- Lệnh tính lại toàn bộ số liệu:
-  - `python -m src.evaluate_filter --input data/raw_runs.jsonl`
-- Mã commit: `[điền sau khi commit kết quả sinh dataset]`
+- File: `src/generate.py`, `src/evaluate_filter.py`, `data/raw_runs.jsonl`, `data/pilot_medium_runs.jsonl`, `data/pilot_easy_runs.jsonl`, `data/dataset_kept.jsonl`, `data/dataset_rejected.jsonl`, `data/dpo_pairs.jsonl`, `data/summary.json`, `data/spot_check_sheet.md`, `README.md`.
+- Lệnh tính lại toàn bộ số liệu và xuất phiếu kiểm tra chéo:
+  - `python3 -m src.evaluate_filter --input data/raw_runs.jsonl`
+  - `python3 -m src.spot_check --n 20`
+- Mã commit: (xem commit Phần 2 trên nhánh `main` sau khi push kết quả sinh dataset)
